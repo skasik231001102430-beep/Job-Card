@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<!--
+  Aurum Jewels — Job Card Generator
+  Created by Asik
+  Copyright (c) 2026 Asik. All rights reserved.
+  Unauthorized copying, redistribution, or commercial use without permission is prohibited.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aurum Jewels — Job Card Generator</title>
+  <meta name="author" content="Asik" />
+  <meta name="copyright" content="© 2026 Asik. All rights reserved." />
+  <meta name="description" content="Batch A4 Job Card Generator for FC and BC WhatsApp orders. Created by Asik." />
+  <link rel="icon" type="image/png" href="assets/aurum-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Direct PDF download libraries (falls back cleanly to browser Print-to-PDF when offline) -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <!-- ========== TOP BAR (Hidden on Print) ========== -->
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <div class="brand-chip" title="Aurum Jewels Limited">
+        <img id="topbarLogo" alt="Aurum Jewels" />
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">Job Card Generator</span>
+        <span class="brand-sub">Aurum Jewels Limited</span>
+      </div>
+    </div>
+
+    <nav class="tab-nav" role="tablist" aria-label="Steps">
+      <button class="tab-btn active" data-tab="sheet" role="tab" aria-selected="true">
+        <span class="tab-num">1</span>
+        <span class="tab-label">Excel Data</span>
+        <span class="tab-badge" id="badgeOrders">0</span>
+      </button>
+      <button class="tab-btn" data-tab="photos" role="tab" aria-selected="false">
+        <span class="tab-num">2</span>
+        <span class="tab-label">Photo &amp; Note</span>
+        <span class="tab-badge" id="badgePhotos">0/0</span>
+      </button>
+      <button class="tab-btn" data-tab="preview" role="tab" aria-selected="false">
+        <span class="tab-num">3</span>
+        <span class="tab-label">Job Card PDF</span>
+        <span class="tab-badge gold" id="badgePrint">0</span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="mode-toggle" title="Job Card type header">
+        <button class="mode-btn active" data-mode="FC" id="modeFC">FC · Dokiya</button>
+        <button class="mode-btn" data-mode="BC" id="modeBC">BC · B.C.</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========== MAIN WORKSPACE ========== -->
+  <main class="workspace">
+
+    <!-- ==================== TAB 1: PERMANENT EXCEL DATA GRID ==================== -->
+    <section id="tab-sheet" class="tab-panel active no-print">
+      <div class="sheet-toolbar">
+        <div class="toolbar-group">
+          <button class="btn btn-gold" id="btnOpenPasteModal">Paste Data</button>
+          <button class="btn" id="btnAddRow">+ Row</button>
+          <button class="btn btn-danger-ghost" id="btnClearGrid">Clear</button>
+          <span class="hint-text">Copy rows from Google Sheets or Excel and press <kbd>Ctrl + V</kbd> on the grid</span>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="pill ok"><strong id="statOrders">0</strong> Orders</span>
+          <button class="btn btn-primary" id="btnGoPhotos">Photo &amp; Note &rarr;</button>
+        </div>
+      </div>
+
+      <!-- Permanent Fixed-Heading Excel Grid -->
+      <div class="grid-scroll" id="gridScroll">
+        <table class="excel-grid" id="excelGrid">
+          <thead>
+            <tr class="col-letters">
+              <th class="sticky-col-0">#</th>
+              <th class="col-order">A</th>
+              <th class="col-date">B</th>
+              <th class="col-cust">C</th>
+              <th class="col-purity">D</th>
+              <th class="col-item">E</th>
+              <th class="col-spec">F</th>
+              <th class="col-qty">G</th>
+              <th class="col-remarks">H</th>
+            </tr>
+            <tr class="col-heads">
+              <th class="sticky-col-0">SL</th>
+              <th>Order No.</th>
+              <th>Order Date</th>
+              <th>Customer Name</th>
+              <th>Purity</th>
+              <th>Item Name</th>
+              <th>Specification</th>
+              <th>Qty</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody id="excelTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PHOTO PASTE & EXTRA NOTE ==================== -->
+    <section id="tab-photos" class="tab-panel no-print">
+      <div class="photos-layout">
+        <aside class="queue-panel">
+          <div class="queue-head">
+            <div class="queue-title-row">
+              <h3>Orders</h3>
+              <span class="queue-progress-text" id="queueProgressText">0 / 0 photos</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="queueProgressFill"></div>
+            </div>
+          </div>
+          <div class="queue-list" id="queueList"></div>
+        </aside>
+
+        <div class="editor-panel">
+          <div class="editor-empty" id="editorEmpty">
+            <p>No orders loaded yet.</p>
+            <button class="btn btn-gold" id="btnBackToSheetEmpty">&larr; Go to Excel Data &amp; Paste</button>
+          </div>
+
+          <div class="editor-body" id="editorBody" style="display:none;">
+            <div class="editor-header">
+              <div class="active-order-info">
+                <span class="type-pill" id="activeTypePill">FC</span>
+                <span class="active-order-no" id="activeOrderNo">—</span>
+                <span class="active-order-meta" id="activeOrderMeta"></span>
+              </div>
+              <div class="editor-nav">
+                <button class="btn btn-sm" id="btnPrevOrder">&larr; Prev</button>
+                <button class="btn btn-sm" id="btnNextOrder">Next &rarr;</button>
+              </div>
+            </div>
+
+            <div class="paste-zone" id="photoDropZone" tabindex="0">
+              <div class="paste-placeholder" id="pastePlaceholder">
+                <div class="paste-icon">&#128247;</div>
+                <div class="paste-title">Copy a WhatsApp photo and press <kbd>Ctrl + V</kbd></div>
+                <div class="paste-sub">Or click to choose an image / drag &amp; drop here</div>
+              </div>
+              <img id="editorPhotoImg" alt="Order photo" draggable="false" style="display:none;" />
+            </div>
+            <input type="file" id="photoFileInput" accept="image/*" hidden />
+
+            <div class="photo-controls">
+              <button class="btn btn-sm btn-gold" id="btnUploadPhoto">Choose Photo</button>
+              <button class="btn btn-sm" id="btnRotLeft" title="Rotate 90° left">&#8634; Rotate</button>
+              <button class="btn btn-sm" id="btnRotRight" title="Rotate 90° right">&#8635; Rotate</button>
+              <button class="btn btn-sm btn-danger-ghost" id="btnRemovePhoto" style="margin-left:auto;">Remove</button>
+            </div>
+
+            <div class="note-card">
+              <label for="extraNoteInput">Extra Note (prints on Job Card)</label>
+              <textarea id="extraNoteInput" rows="2" placeholder="Write any additional note for this Job Card..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <aside class="mini-preview-panel">
+          <div class="mini-preview-head">
+            <h3>Live Preview</h3>
+            <button class="btn btn-sm btn-primary" id="btnGoPreview">PDF Preview &rarr;</button>
+          </div>
+          <div class="mini-card-stage" id="miniCardStage"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: JOB CARD PREVIEW & PDF ==================== -->
+    <section id="tab-preview" class="tab-panel">
+      <div class="preview-toolbar no-print">
+        <div class="toolbar-group">
+          <span class="pill gold" id="previewCountPill">0 Job Cards</span>
+          <span class="hint-text">Enable <b>Background graphics</b> in the print dialog to keep the pink Department header.</span>
+        </div>
+
+        <div class="toolbar-group">
+          <button class="btn btn-gold" id="btnPrintPdf">Print / Save PDF</button>
+          <button class="btn btn-primary" id="btnDownloadPdf">Download PDF</button>
+        </div>
+      </div>
+
+      <div class="preview-stage" id="previewStage"></div>
+    </section>
+  </main>
+
+  <!-- ========== FOOTER (Hidden on Print) ========== -->
+  <footer class="app-footer no-print">
+    <span>Created by <strong>Asik</strong></span>
+    <span class="footer-sep">&middot;</span>
+    <span>&copy; 2026 Asik. All rights reserved.</span>
+  </footer>
+
+  <!-- ========== SIMPLE PASTE MODAL ========== -->
+  <div class="modal-backdrop no-print" id="pasteModal" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Paste from Google Sheet / Excel</h3>
+        <button class="icon-btn" id="btnClosePasteModal">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Copy order rows from Google Sheets or Excel (<kbd>Ctrl + C</kbd>) and press <kbd>Ctrl + V</kbd> below. Full sheets (with headers) and data-only rows both map automatically into the 8 fixed columns.
+      </p>
+      <div id="pasteCatcher" class="paste-catcher" contenteditable="true" data-placeholder="Click here and press Ctrl + V..."></div>
+      <div class="modal-foot">
+        <button class="btn" id="btnCancelPasteModal">Cancel</button>
+        <button class="btn btn-gold" id="btnApplyPasteModal">Load Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== PDF PROGRESS MODAL ========== -->
+  <div class="modal-backdrop no-print" id="pdfModal" style="display:none;">
+    <div class="modal-card narrow">
+      <div class="modal-head">
+        <h3>Generating PDF&hellip;</h3>
+      </div>
+      <p class="modal-desc" id="pdfStatusText">Preparing&hellip;</p>
+      <div class="progress-track lg">
+        <div class="progress-fill" id="pdfProgressFill"></div>
+      </div>
+      <div class="modal-foot" style="justify-content:flex-end;">
+        <button class="btn" id="btnCancelPdf">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== TOAST ========== -->
+  <div class="toast-wrap no-print" id="toastWrap"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
