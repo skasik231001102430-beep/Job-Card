@@ -951,12 +951,56 @@
         $('#pdfStatusText').textContent = `Rendering page ${i + 1} of ${sheets.length}...`;
         $('#pdfProgressFill').style.width = `${Math.round(((i + 0.5) / sheets.length) * 100)}%`;
 
-        const canvas = await window.html2canvas(sheets[i], {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-          logging: false
+        await Promise.all(Array.from(sheets[i].querySelectorAll('img')).map(img =>
+          img.complete ? Promise.resolve() : new Promise(res => { img.onload = res; img.onerror = res; })
+        ));
+
+        // Fit each photo to exact aspect-ratio pixel dimensions for html2canvas (avoids object-fit distortion)
+        const restoredImgs = [];
+        sheets[i].querySelectorAll('.jc-photo-box img').forEach(img => {
+          const box = img.parentElement;
+          const bw = box ? box.clientWidth : 0;
+          const bh = box ? box.clientHeight : 0;
+          const nw = img.naturalWidth || 0;
+          const nh = img.naturalHeight || 0;
+          if (bw > 0 && bh > 0 && nw > 0 && nh > 0) {
+            restoredImgs.push({
+              img,
+              width: img.style.width,
+              height: img.style.height,
+              objectFit: img.style.objectFit
+            });
+            const imgRatio = nw / nh;
+            const boxRatio = bw / bh;
+            let fw, fh;
+            if (imgRatio > boxRatio) {
+              fw = bw;
+              fh = Math.round((bw / imgRatio) * 100) / 100;
+            } else {
+              fh = bh;
+              fw = Math.round((bh * imgRatio) * 100) / 100;
+            }
+            img.style.width = `${fw}px`;
+            img.style.height = `${fh}px`;
+            img.style.objectFit = 'fill';
+          }
         });
+
+        let canvas;
+        try {
+          canvas = await window.html2canvas(sheets[i], {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            logging: false
+          });
+        } finally {
+          restoredImgs.forEach(item => {
+            item.img.style.width = item.width;
+            item.img.style.height = item.height;
+            item.img.style.objectFit = item.objectFit;
+          });
+        }
         if (i > 0) pdf.addPage('a4', 'portrait');
         pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
         $('#pdfProgressFill').style.width = `${Math.round(((i + 1) / sheets.length) * 100)}%`;
