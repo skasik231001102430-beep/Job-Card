@@ -12,8 +12,8 @@
   <title>Aurum Jewels — Job Card Generator</title>
   <meta name="author" content="Asik" />
   <meta name="copyright" content="© 2026 Asik. All rights reserved." />
-  <meta name="description" content="Batch A4 Job Card Generator for FC and BC WhatsApp orders. Created by Asik." />
-<link rel="icon" type="image/png" href="aurum-logo.png" />
+  <meta name="description" content="Batch A4 Job Card Generator for FC and BC WhatsApp orders with multi-photo support. Created by Asik." />
+  <link rel="icon" type="image/png" href="aurum-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -43,13 +43,13 @@
       </button>
       <button class="tab-btn" data-tab="photos" role="tab" aria-selected="false">
         <span class="tab-num">2</span>
-        <span class="tab-label">Photo &amp; Note</span>
-        <span class="tab-badge" id="badgePhotos">0/0</span>
+        <span class="tab-label">Photos &amp; Note</span>
+        <span class="tab-badge" id="badgePhotos">0</span>
       </button>
       <button class="tab-btn" data-tab="preview" role="tab" aria-selected="false">
         <span class="tab-num">3</span>
         <span class="tab-label">Job Card PDF</span>
-        <span class="tab-badge gold" id="badgePrint">0</span>
+        <span class="tab-badge gold" id="badgePrint">0p</span>
       </button>
     </nav>
 
@@ -76,7 +76,7 @@
 
         <div class="toolbar-group">
           <span class="pill ok"><strong id="statOrders">0</strong> Orders</span>
-          <button class="btn btn-primary" id="btnGoPhotos">Photo &amp; Note &rarr;</button>
+          <button class="btn btn-primary" id="btnGoPhotos">Photos &amp; Note &rarr;</button>
         </div>
       </div>
 
@@ -112,14 +112,14 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 2: PHOTO PASTE & EXTRA NOTE ==================== -->
+    <!-- ==================== TAB 2: MULTI-PHOTO PASTE & EXTRA NOTE ==================== -->
     <section id="tab-photos" class="tab-panel no-print">
       <div class="photos-layout">
         <aside class="queue-panel">
           <div class="queue-head">
             <div class="queue-title-row">
               <h3>Orders</h3>
-              <span class="queue-progress-text" id="queueProgressText">0 / 0 photos</span>
+              <span class="queue-progress-text" id="queueProgressText">0 / 0 · 0 photos</span>
             </div>
             <div class="progress-track">
               <div class="progress-fill" id="queueProgressFill"></div>
@@ -142,30 +142,45 @@
                 <span class="active-order-meta" id="activeOrderMeta"></span>
               </div>
               <div class="editor-nav">
-                <button class="btn btn-sm" id="btnPrevOrder">&larr; Prev</button>
-                <button class="btn btn-sm" id="btnNextOrder">Next &rarr;</button>
+                <button class="btn btn-sm" id="btnPrevOrder">&larr; Prev Order</button>
+                <button class="btn btn-sm" id="btnNextOrder">Next Order &rarr;</button>
               </div>
             </div>
 
+            <!-- Main Photo Paste / Drop Area -->
             <div class="paste-zone" id="photoDropZone" tabindex="0">
               <div class="paste-placeholder" id="pastePlaceholder">
                 <div class="paste-icon">&#128247;</div>
                 <div class="paste-title">Copy a WhatsApp photo and press <kbd>Ctrl + V</kbd></div>
-                <div class="paste-sub">Or click to choose an image / drag &amp; drop here</div>
+                <div class="paste-sub">Paste as many photos as needed for this order, or drag &amp; drop / click to choose files</div>
               </div>
               <img id="editorPhotoImg" alt="Order photo" draggable="false" style="display:none;" />
+              <div class="active-photo-badge" id="activePhotoBadge" style="display:none;"></div>
             </div>
-            <input type="file" id="photoFileInput" accept="image/*" hidden />
+            <input type="file" id="photoFileInput" accept="image/*" multiple hidden />
 
+            <!-- Multi-Photo Thumbnail Strip -->
+            <div class="thumb-section" id="thumbSection" style="display:none;">
+              <div class="thumb-meta">
+                <span id="thumbSummary">0 photos attached</span>
+                <span class="thumb-hint">Photo #1 prints on Page 1 with details; extra photos print on separate bordered pages.</span>
+              </div>
+              <div class="thumb-strip" id="thumbStrip"></div>
+            </div>
+
+            <!-- Photo Action Controls -->
             <div class="photo-controls">
-              <button class="btn btn-sm btn-gold" id="btnUploadPhoto">Choose Photo</button>
-              <button class="btn btn-sm" id="btnRotLeft" title="Rotate 90° left">&#8634; Rotate</button>
-              <button class="btn btn-sm" id="btnRotRight" title="Rotate 90° right">&#8635; Rotate</button>
-              <button class="btn btn-sm btn-danger-ghost" id="btnRemovePhoto" style="margin-left:auto;">Remove</button>
+              <button class="btn btn-sm btn-gold" id="btnUploadPhoto">+ Add Photo(s)</button>
+              <button class="btn btn-sm" id="btnRotLeft" title="Rotate selected photo 90° left">&#8634; Rotate</button>
+              <button class="btn btn-sm" id="btnRotRight" title="Rotate selected photo 90° right">&#8635; Rotate</button>
+              <button class="btn btn-sm" id="btnMoveLeft" title="Move photo earlier">&larr; Earlier</button>
+              <button class="btn btn-sm" id="btnMoveRight" title="Move photo later">Later &rarr;</button>
+              <button class="btn btn-sm btn-danger-ghost" id="btnRemovePhoto" style="margin-left:auto;">Remove Selected</button>
             </div>
 
+            <!-- Extra Note Box -->
             <div class="note-card">
-              <label for="extraNoteInput">Extra Note (prints on Job Card)</label>
+              <label for="extraNoteInput">Extra Note (prints on Page 1 of Job Card)</label>
               <textarea id="extraNoteInput" rows="2" placeholder="Write any additional note for this Job Card..."></textarea>
             </div>
           </div>
@@ -173,7 +188,7 @@
 
         <aside class="mini-preview-panel">
           <div class="mini-preview-head">
-            <h3>Live Preview</h3>
+            <h3 id="miniPreviewTitle">Live Preview</h3>
             <button class="btn btn-sm btn-primary" id="btnGoPreview">PDF Preview &rarr;</button>
           </div>
           <div class="mini-card-stage" id="miniCardStage"></div>
@@ -185,7 +200,7 @@
     <section id="tab-preview" class="tab-panel">
       <div class="preview-toolbar no-print">
         <div class="toolbar-group">
-          <span class="pill gold" id="previewCountPill">0 Job Cards</span>
+          <span class="pill gold" id="previewCountPill">0 Orders · 0 Pages</span>
           <span class="hint-text">Enable <b>Background graphics</b> in the print dialog to keep the pink Department header.</span>
         </div>
 
