@@ -651,7 +651,7 @@ kbd {
 }
 .mini-scaler {
   width: 286px;
-  height: 403px;
+  height: 405px;
   overflow: hidden;
   border-radius: 3px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
@@ -688,16 +688,17 @@ kbd {
 }
 
 /* =========================================================
-   PHYSICAL A4 JOB CARD — CLEAN LEGIBLE TABLE + BIG PHOTO
-   A4 = 210mm x 297mm | Padding = 3.5mm -> Card = 203mm x 289mm
-   Page 1: Header (~13.9mm) + Details (~17mm) + Photo (~206mm!) + Dept (~51.8mm)
-   Page 2+: Mini Bar (10.5mm) + Bordered Full Photo (~278mm!)
+   PHYSICAL A4 JOB CARD — SAFE PRINT MARGINS + BIG PHOTO
+   A4 = 210mm x 297mm | Padding = 8mm top/bottom, 12mm left/right
+   Inner Card = 186mm x 281mm (safe for office printers with edge shift)
+   Page 1: Header (~13.5mm) + Details (~17mm) + Photo (~198mm) + Dept (~51.8mm)
+   Page 2+: Mini Bar (10.5mm) + Bordered Full Photo (~270mm)
    ========================================================= */
 
 .a4-sheet {
   width: 210mm;
-  height: 296mm;
-  padding: 3.5mm;
+  height: 297mm;
+  padding: 8mm 12mm;
   background: #ffffff;
   color: #000000;
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
@@ -709,8 +710,8 @@ kbd {
 }
 
 .job-card {
-  width: 203mm;
-  height: 289mm;
+  width: 100%;
+  height: 100%;
   border: 1.25pt solid #111111;
   display: flex;
   flex-direction: column;
@@ -783,7 +784,7 @@ kbd {
 }
 
 .jc-meta-box {
-  width: 48mm;
+  width: 45mm;
   background: #f8fafc !important;
   padding: 0.6mm 2.4mm !important;
 }
@@ -946,8 +947,8 @@ kbd {
   background: #e99998 !important; /* Original coral-pink header */
   color: #111111;
   font-weight: 800;
-  font-size: 8.2pt;
-  letter-spacing: 0.2px;
+  font-size: 7.8pt;
+  letter-spacing: 0.15px;
   height: 7.2mm;
   white-space: nowrap;
   border-bottom: 1.05pt solid #111111;
@@ -1161,8 +1162,8 @@ kbd {
     box-shadow: none !important;
     margin: 0 !important;
     width: 210mm !important;
-    height: 296mm !important;
-    padding: 3.5mm !important;
+    height: 296.5mm !important;
+    padding: 8mm 12mm !important;
     page-break-after: always;
     break-after: page;
     -webkit-print-color-adjust: exact !important;

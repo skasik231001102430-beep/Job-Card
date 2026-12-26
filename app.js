@@ -848,13 +848,13 @@
         <table class="jc-dept-table">
           <thead>
             <tr>
-              <th style="width:12%;">Date</th>
+              <th style="width:11%;">Date</th>
               <th style="width:17%;">Department</th>
-              <th style="width:11%;">Loss</th>
-              <th style="width:11%;">Scrap</th>
-              <th style="width:14%;">Finishing Wt</th>
-              <th style="width:15%;">Finishing Date</th>
-              <th style="width:20%;">Sign</th>
+              <th style="width:10%;">Loss</th>
+              <th style="width:10%;">Scrap</th>
+              <th style="width:15%;">Finishing Wt</th>
+              <th style="width:16%;">Finishing Date</th>
+              <th style="width:21%;">Sign</th>
             </tr>
           </thead>
           <tbody>
@@ -991,6 +991,8 @@
           canvas = await window.html2canvas(sheets[i], {
             scale: 2,
             useCORS: true,
+            scrollX: 0,
+            scrollY: 0,
             backgroundColor: '#ffffff',
             logging: false
           });
