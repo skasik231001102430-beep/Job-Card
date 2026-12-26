@@ -250,11 +250,45 @@
   }
 
   // ========== SMART EXTRACTOR INTO 8 PERMANENT COLUMNS ==========
+  function isDateVal(v) {
+    return /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/.test(norm(v));
+  }
+
+  function isPurityVal(v) {
+    const s = norm(v);
+    if (!s) return false;
+    return /^(99\.?9|92(\.0{1,2})?|91\.6(0)?|84(\.0{1,2})?|83\.5(0)?|80(\.0{1,2})?|75(\.[05]0?)?|70(\.0{1,2})?|65(\.0{1,2})?|58\.5(0)?|24|22|18|14|\d{2}(\.\d{1,2})?)\s*(%|KT|K)?$/i.test(s);
+  }
+
+  function isOrderNoVal(v) {
+    const s = norm(v);
+    return /^[A-Z]{1,6}[-/]?\d{4,}[A-Z0-9-]*$/i.test(s);
+  }
+
+  function isKnownProjectVal(v) {
+    const u = norm(v).toUpperCase();
+    return ['DOKIYA', 'MACHINE CHAIN', 'CHAIN', 'CASTING', 'BOX CHAIN', 'ANCHOR', 'ANCHOR CHAIN'].includes(u);
+  }
+
+  function stripLeadingFactoryCol(rows) {
+    const nonEmpty = rows.filter(r => r.some(v => norm(v) !== ''));
+    if (!nonEmpty.length) return rows;
+    const sample = nonEmpty.slice(0, Math.min(nonEmpty.length, 15));
+    const col0EmptyOrFactory = sample.every(r => {
+      const v = norm(r[0]).toUpperCase();
+      return v === '' || v === 'FACTORY USE';
+    });
+    const col1OrderHits = sample.filter(r => isOrderNoVal(r[1]) || /^order\s*(no|num|#|id)/i.test(norm(r[1]))).length;
+    const col2DateHits = sample.filter(r => isDateVal(r[2]) || /(order\s*)?date/i.test(norm(r[2]))).length;
+    if (col0EmptyOrFactory && (col1OrderHits > 0 || col2DateHits > 0)) {
+      return rows.map(r => r.slice(1));
+    }
+    return rows;
+  }
+
   function detectMode(rawRows) {
-    const blob = rawRows.slice(0, Math.min(rawRows.length, 6))
-      .map(r => r.join(' '))
-      .join(' ')
-      .toUpperCase();
+    const slice = rawRows.slice(0, Math.min(rawRows.length, 10));
+    const blob = slice.map(r => r.join(' ')).join(' ').toUpperCase();
     if (/\bB\.?\s*C\.?\s*(WHATSAPP|ORDER)\b/.test(blob) || /\bBCW\d+/i.test(blob) || blob.includes('SPECIFICATION 1')) {
       return 'BC';
     }
@@ -301,20 +335,69 @@
     return idx;
   }
 
+  function detectRawLayout(dataRows, detectedMode) {
+    const sample = dataRows.slice(0, Math.min(dataRows.length, 20));
+    const n = sample.length;
+    if (!n) return { kind: 'clean8' };
+
+    const maxCols = dataRows.reduce((m, r) => Math.max(m, r.length), 0);
+    const col1Dates = sample.filter(r => isDateVal(r[1])).length;
+    const col2KnownProj = sample.filter(r => isKnownProjectVal(r[2])).length;
+    const col1KnownProj = sample.filter(r => isKnownProjectVal(r[1])).length;
+    const col3Purity = sample.filter(r => isPurityVal(r[3])).length;
+    const col4Purity = sample.filter(r => isPurityVal(r[4])).length;
+    const col2Purity = sample.filter(r => isPurityVal(r[2])).length;
+    const col3NotPurity = sample.filter(r => norm(r[3]) !== '' && !isPurityVal(r[3])).length;
+
+    // Edge case: Order Date omitted (Order No. | Project | Customer | Purity | Item | Spec | Qty | ...)
+    if (col1Dates === 0 && col1KnownProj >= Math.ceil(n * 0.6) && col3Purity >= col2Purity && col3Purity > 0) {
+      return { kind: 'projNoDate' };
+    }
+
+    // Main case: Project column sitting at index 2 (works for ANY column count: 8, 9, 10, 11, 12!)
+    const hasProjectAt2 =
+      (col2KnownProj >= 1 && col3NotPurity >= 1 && col4Purity >= col3Purity) ||
+      (col2KnownProj === n && col1Dates >= 1 && col3Purity === 0) ||
+      (maxCols >= 6 && col1Dates >= Math.ceil(n * 0.5) && col4Purity > col3Purity && col3NotPurity >= Math.ceil(n * 0.5));
+
+    if (hasProjectAt2) {
+      const bcOrderHits = sample.filter(r => /^BCW/i.test(norm(r[0]))).length;
+      const fcOrderHits = sample.filter(r => /^WP/i.test(norm(r[0]))).length;
+
+      // Distinguish BC (Spec1, Spec2, blank Qty, numeric Weight, Remarks) vs FC (Spec, Qty, Gross Weight, Remarks)
+      const col8Blank = sample.filter(r => norm(r[8]) === '').length;
+      const col7Numeric = sample.filter(r => /^\d+(\.\d+)?$/.test(norm(r[7]))).length;
+      const col9WeightLike = sample.filter(r => /^\d+(\.\d+)?(\s*G(M|MS)?)?$/i.test(norm(r[9]))).length;
+      const col8WeightWithGm = sample.filter(r => /G(M|MS)\b/i.test(norm(r[8]))).length;
+
+      const looksLikeBC =
+        bcOrderHits > 0 ||
+        detectedMode === 'BC' ||
+        (fcOrderHits === 0 && maxCols >= 10 && col8Blank >= Math.ceil(n * 0.6) && col7Numeric >= Math.ceil(n * 0.6) && col9WeightLike >= Math.ceil(n * 0.6) && col8WeightWithGm === 0);
+
+      if (looksLikeBC) return { kind: 'rawBC' };
+      return { kind: 'rawFC' };
+    }
+
+    return { kind: 'clean8' };
+  }
+
   function applyPastedTable(rawRows, fromModal = false) {
     if (!rawRows || !rawRows.length) {
       showToast('No valid rows found to paste.', 'err');
       return;
     }
 
-    const maxCols = rawRows.reduce((m, r) => Math.max(m, r.length), 0);
+    // Strip optional leading FACTORY USE / empty column A when pasting from FC Google Sheet
+    const rows = stripLeadingFactoryCol(rawRows);
+    const maxCols = rows.reduce((m, r) => Math.max(m, r.length), 0);
 
     // 1. Single-column paste into active column (unless from modal)
     if (!fromModal && maxCols === 1) {
       const startR = state.activeCell.r;
       const targetC = state.activeCell.c;
       let written = 0;
-      rawRows.forEach(r => {
+      rows.forEach(r => {
         const val = norm(r[0]);
         if (written === 0 && scoreHeaderRow(r) > 0) return;
         const rr = startR + written;
@@ -330,7 +413,7 @@
     }
 
     // 2. Quietly detect FC / BC mode
-    const detected = detectMode(rawRows);
+    const detected = detectMode(rows);
     if (detected && detected !== state.mode) {
       state.mode = detected;
     }
@@ -338,17 +421,16 @@
     // 3. Look for header row inside first 6 rows
     let hdrIdx = -1;
     let bestScore = 1;
-    for (let r = 0; r < Math.min(rawRows.length, 6); r++) {
-      const sc = scoreHeaderRow(rawRows[r]);
+    for (let r = 0; r < Math.min(rows.length, 6); r++) {
+      const sc = scoreHeaderRow(rows[r]);
       if (sc > bestScore) { bestScore = sc; hdrIdx = r; }
     }
 
-    let extracted = [];
-
     if (hdrIdx >= 0) {
-      const m = mapHeaderIndices(rawRows[hdrIdx]);
-      for (let r = hdrIdx + 1; r < rawRows.length; r++) {
-        const row = rawRows[r];
+      const m = mapHeaderIndices(rows[hdrIdx]);
+      const extracted = [];
+      for (let r = hdrIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
         if (isTotalOrEmptyRow(row, m.orderNo)) continue;
         const get = (i) => (i >= 0 && row[i] !== undefined ? norm(row[i]) : '');
         const orderNo = get(m.orderNo);
@@ -366,25 +448,33 @@
       }
       state.rows = extracted;
     } else {
-      const nonEmptyData = rawRows.filter(r => !isTotalOrEmptyRow(r, 0));
-      const firstRow = nonEmptyData[0] || [];
-      const isRawBC = (maxCols >= 11 && /^BCW/i.test(norm(firstRow[0]))) || (maxCols >= 12 && norm(firstRow[2]).toUpperCase() === 'DOKIYA');
-      const isRawFC = !isRawBC && maxCols >= 10 && (/^WP/i.test(norm(firstRow[0])) || norm(firstRow[2]).toUpperCase() === 'DOKIYA' || /process/i.test(norm(firstRow[10])));
+      // Data-only paste (no header row): auto-detect & strip Project / Gross Weight / Status
+      const nonEmptyData = rows.filter(r => !isTotalOrEmptyRow(r, 0));
+      const layout = detectRawLayout(nonEmptyData, detected);
 
-      if (isRawBC) {
+      if (layout.kind === 'rawBC') {
+        // BC: 0:OrderNo, 1:Date, 2:Project(skip), 3:Customer, 4:Purity, 5:Item, 6:Spec1, 7:Spec2, 8:Qty, 9:Weight(skip), 10:Remarks
         state.rows = nonEmptyData.map(r => {
           const g = (i) => norm(r[i]);
           const spec1 = g(6), spec2 = g(7), rawQty = g(8);
           return [g(0), g(1), g(3), g(4), g(5), (rawQty && spec2) ? `${spec1} / ${spec2}` : spec1, rawQty || spec2, g(10)];
         });
-      } else if (isRawFC) {
+      } else if (layout.kind === 'rawFC') {
+        // FC: 0:OrderNo, 1:Date, 2:Project(skip), 3:Customer, 4:Purity, 5:Item, 6:Spec, 7:Qty, 8:GrossWt(skip), 9:Remarks
         state.rows = nonEmptyData.map(r => {
           const g = (i) => norm(r[i]);
           return [g(0), g(1), g(3), g(4), g(5), g(6), g(7), g(9)];
         });
+      } else if (layout.kind === 'projNoDate') {
+        // Edge case: 0:OrderNo, 1:Project(skip), 2:Customer, 3:Purity, 4:Item, 5:Spec, 6:Qty, 7:GrossWt(skip), 8:Remarks
+        state.rows = nonEmptyData.map(r => {
+          const g = (i) => norm(r[i]);
+          return [g(0), '', g(2), g(3), g(4), g(5), g(6), g(8)];
+        });
       } else {
+        // Direct 8-column paste matching permanent headings
         const gridHasData = state.rows.some(r => r.some(v => norm(v) !== ''));
-        if (fromModal || !gridHasData) {
+        if (fromModal || !gridHasData || maxCols >= 7) {
           state.rows = nonEmptyData.map(r => {
             const out = makeBlankRow();
             for (let i = 0; i < COLS; i++) out[i] = norm(r[i]);
